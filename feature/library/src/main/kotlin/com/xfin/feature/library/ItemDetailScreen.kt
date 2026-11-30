@@ -104,9 +104,11 @@ internal fun ItemDetailScreen(
     // Play asks which version to use when a title has more than one; the last one that played is
     // highlighted. After a failed playback the player can send the user back here to pick another.
     var picking by remember { mutableStateOf<VersionChoice?>(null) }
-    val play: (MediaItem, Long) -> Unit = { target, startMs ->
-        if (target.versions.size > 1) picking = VersionChoice(target, startMs)
-        else onPlay(viewModel.sourceId, target.id, startMs, viewModel.versionFor(target)?.id)
+    val play: (MediaItem, Long) -> Unit = { listed, startMs ->
+        viewModel.withAllVersions(listed) { target ->
+            if (target.versions.size > 1) picking = VersionChoice(target, startMs)
+            else onPlay(viewModel.sourceId, target.id, startMs, viewModel.versionFor(target)?.id)
+        }
     }
     val versionRetry by viewModel.versionRetry.collectAsStateWithLifecycle()
     LaunchedEffect(versionRetry) {

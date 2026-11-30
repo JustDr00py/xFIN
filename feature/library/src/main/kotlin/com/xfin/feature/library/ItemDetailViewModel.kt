@@ -55,6 +55,17 @@ class ItemDetailViewModel @Inject constructor(
         return item.versions.firstOrNull { it.id == id } ?: item.versions.first()
     }
 
+    /**
+     * Calls [onReady] with [item] carrying all its versions. Some servers list only an episode's
+     * first version in a season's episode list, so an episode is fetched on its own before playing.
+     */
+    fun withAllVersions(item: MediaItem, onReady: (MediaItem) -> Unit) {
+        if (item.kind != MediaKind.EPISODE) return onReady(item)
+        viewModelScope.launch {
+            onReady(runCatching { jellyfin.item(sourceId, item.id) }.getOrNull()?.takeIf { it.versions.size >= item.versions.size } ?: item)
+        }
+    }
+
     private val _versionRetry = MutableStateFlow<VersionRetryRequest?>(null)
     val versionRetry: StateFlow<VersionRetryRequest?> = _versionRetry.asStateFlow()
 
