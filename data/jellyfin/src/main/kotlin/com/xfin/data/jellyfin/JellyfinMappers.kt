@@ -95,7 +95,8 @@ internal fun BaseItemDto.toMediaItem(api: ApiClient, sourceId: Long): MediaItem 
         officialRating = officialRating,
         genres = genres.orEmpty(),
         unplayedCount = userData?.unplayedItemCount,
-        versions = mediaSources.orEmpty().mapIndexedNotNull { index, source -> source.toVersion(index) },
+        // Some servers list the same source twice; a version is picked by its id, so keep one each.
+        versions = mediaSources.orEmpty().mapIndexedNotNull { index, source -> source.toVersion(index) }.distinctBy { it.id },
     )
 }
 
