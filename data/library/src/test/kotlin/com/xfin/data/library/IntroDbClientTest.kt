@@ -67,10 +67,15 @@ class IntroDbClientTest {
     }
 
     @Test
-    fun ignoresAReleaseOfADifferentLength() {
-        val body = """{"group_duration_ms":1219000,"intro":[{"start_ms":76568,"end_ms":91934}]}"""
-        assertTrue(IntroDbClient.parseSegments(body, durationMs = 1_219_000 + IntroDbClient.MAX_LENGTH_DIFF_MS + 1).isEmpty())
-        assertEquals(1, IntroDbClient.parseSegments(body, durationMs = 1_219_000 - 30_000).size)
+    fun aReleaseOfADifferentLengthKeepsItsIntroButNotItsCredits() {
+        // Real answers for Young Sheldon S7E10: releases 142 s apart share the intro to the second.
+        val body = """{"group_duration_ms":1260000,"recap":[{"start_ms":2000,"end_ms":27000}],
+            "intro":[{"start_ms":166599,"end_ms":183627}],"credits":[{"start_ms":1228100,"end_ms":null}]}"""
+        assertEquals(
+            listOf(MediaSegment(SegmentType.RECAP, 2_000, 27_000), MediaSegment(SegmentType.INTRO, 166_599, 183_627)),
+            IntroDbClient.parseSegments(body, durationMs = 1_118_000),
+        )
+        assertEquals(3, IntroDbClient.parseSegments(body, durationMs = 1_255_000).size)
     }
 
     @Test

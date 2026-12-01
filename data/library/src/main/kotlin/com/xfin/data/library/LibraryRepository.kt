@@ -153,7 +153,8 @@ class LibraryRepository @Inject constructor(
         if (!episode && item.kind != MediaKind.MOVIE) return emptyList()
         val idsOf = if (episode) item.seriesId ?: return emptyList() else item.id
         val ids = (if (isVod(item.sourceId)) vod.externalIds(item.sourceId, item.id) else jellyfin.externalIds(item.sourceId, idsOf))
-            ?: return emptyList()
+        android.util.Log.i("xFIN-vod", "introdb ids for ${item.seriesName ?: item.name} ${item.episodeLabel.orEmpty()}: $ids")
+        if (ids == null) return emptyList()
         val query = IntroDbQuery(
             ids = ids,
             season = if (episode) item.seasonNumber ?: return emptyList() else null,

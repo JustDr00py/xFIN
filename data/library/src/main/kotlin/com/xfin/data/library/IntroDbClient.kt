@@ -38,9 +38,11 @@ class IntroDbClient @Inject constructor(private val http: OkHttpClient) {
         val url = urlFor(query) ?: return emptyList()
         return withContext(Dispatchers.IO) {
             http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                val body = response.body.string()
+                android.util.Log.i("xFIN-vod", "introdb ${response.code} $url ${body.take(300)}")
                 // 404 is the normal answer for a title nobody has submitted yet.
                 if (!response.isSuccessful) return@use emptyList()
-                parseSegments(response.body.string(), query.durationMs)
+                parseSegments(body, query.durationMs)
             }
         }
     }
@@ -49,8 +51,9 @@ class IntroDbClient @Inject constructor(private val http: OkHttpClient) {
         private const val BASE_URL = "https://api.theintrodb.org/v4/media"
 
         /**
-         * A release whose length differs from the file's by more than this was cut differently,
-         * so its timestamps would land in the wrong place.
+         * A release whose length differs from the file's by more than this ends differently (extra
+         * scenes, previews, bumpers), so its credits would land in the wrong place. Intros and recaps
+         * sit at the start and match across such releases, so they are kept either way.
          */
         internal const val MAX_LENGTH_DIFF_MS = 60_000L
 
@@ -87,11 +90,11 @@ class IntroDbClient @Inject constructor(private val http: OkHttpClient) {
             val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return emptyList()
             val duration = durationMs?.takeIf { it > 0 }
             val releaseMs = root.long("group_duration_ms")?.takeIf { it > 0 }
-            if (duration != null && releaseMs != null && abs(duration - releaseMs) > MAX_LENGTH_DIFF_MS) return emptyList()
-            return listOf(
+            val sameLength = duration == null || releaseMs == null || abs(duration - releaseMs) <= MAX_LENGTH_DIFF_MS
+            return listOfNotNull(
                 "intro" to SegmentType.INTRO,
                 "recap" to SegmentType.RECAP,
-                "credits" to SegmentType.OUTRO,
+                ("credits" to SegmentType.OUTRO).takeIf { sameLength },
             ).flatMap { (key, type) ->
                 (root[key] as? JsonArray).orEmpty().mapNotNull { element ->
                     val o = element as? JsonObject ?: return@mapNotNull null
