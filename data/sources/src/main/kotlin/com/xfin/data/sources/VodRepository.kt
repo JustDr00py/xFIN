@@ -16,6 +16,7 @@ import com.xfin.core.database.entity.VodCategoryEntity
 import com.xfin.core.database.entity.VodFavoriteEntity
 import com.xfin.core.database.entity.VodItemEntity
 import com.xfin.core.database.entity.VodProgressEntity
+import com.xfin.core.model.ExternalIds
 import com.xfin.core.model.LibraryCategory
 import com.xfin.core.model.MediaItem
 import com.xfin.core.model.MediaKind
@@ -285,6 +286,17 @@ class VodRepository @Inject internal constructor(
             is VodId.Episode -> episodes(sourceId, "xs:${id.seriesId}", "xs:${id.seriesId}:${id.season}")
                 .firstOrNull { it.id == itemId } ?: throw IllegalStateException("This episode is no longer available")
         }
+    }
+
+    /** The provider's TMDB/IMDb ids for a movie, or for an episode's show; null when it has none. */
+    suspend fun externalIds(sourceId: Long, itemId: String): ExternalIds? {
+        val ids = when (val id = VodId.parse(itemId)) {
+            is VodId.Movie -> movieInfo(sourceId, id.streamId)?.let { ExternalIds(tmdb = it.tmdbId, imdb = it.imdbId) }
+            is VodId.Series -> seriesInfo(sourceId, id.seriesId)?.let { ExternalIds(tmdb = it.tmdbId, imdb = it.imdbId) }
+            is VodId.Season -> seriesInfo(sourceId, id.seriesId)?.let { ExternalIds(tmdb = it.tmdbId, imdb = it.imdbId) }
+            is VodId.Episode -> seriesInfo(sourceId, id.seriesId)?.let { ExternalIds(tmdb = it.tmdbId, imdb = it.imdbId) }
+        }
+        return ids?.takeUnless { it.isEmpty }
     }
 
     suspend fun seasons(sourceId: Long, seriesItemId: String): List<MediaItem> {

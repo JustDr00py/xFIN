@@ -51,3 +51,12 @@ internal suspend fun fetchSegmentsWithRetry(
     }
     return emptyList()
 }
+
+/**
+ * The server's markers, with TheIntroDB's filling in each kind (intro, recap, credits) the server
+ * has none of. The server analysed this very file, so where both have a kind the server's wins.
+ */
+internal fun mergeSegments(server: List<MediaSegment>, community: List<MediaSegment>): List<MediaSegment> {
+    val serverTypes = server.mapTo(HashSet()) { it.type }
+    return (server + community.filter { it.type !in serverTypes }).sortedBy { it.startMs }
+}

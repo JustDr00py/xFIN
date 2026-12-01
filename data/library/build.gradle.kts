@@ -12,4 +12,6 @@ dependencies {
     api(project(":data:jellyfin"))
     api(libs.paging.runtime)
     implementation(project(":data:sources"))
+    implementation(project(":core:network"))
+    implementation(libs.kotlinx.serialization.json)
 }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 data class VodUiState(
@@ -71,8 +73,16 @@ class VodPlayerViewModel @Inject constructor(
                 jellyfin.reportStart(s, route.startMs)
                 // Older servers have no segments endpoint: no skip button then, nothing else changes.
                 // A server may find an episode's markers only after the first ask, so ask again.
+                // TheIntroDB is asked once alongside, and fills in whatever the server lacks.
+                val serverSegments = MutableStateFlow<List<MediaSegment>>(emptyList())
+                val communitySegments = MutableStateFlow<List<MediaSegment>>(emptyList())
                 launch {
-                    val segments = fetchSegmentsWithRetry(
+                    combine(serverSegments, communitySegments, ::mergeSegments).collect { merged ->
+                        _ui.update { it.copy(segments = merged) }
+                    }
+                }
+                launch {
+                    serverSegments.value = fetchSegmentsWithRetry(
                         fetch = { jellyfin.segments(route.sourceId, item.id) },
                         onAttempt = { attempt, result ->
                             android.util.Log.i(
@@ -84,7 +94,26 @@ class VodPlayerViewModel @Inject constructor(
                             )
                         },
                     )
-                    _ui.update { it.copy(segments = segments) }
+                }
+                launch {
+                    // The file's own length picks the matching release; providers often don't say it.
+                    val durationMs = item.runtimeMs?.takeIf { it > 0 }
+                        ?: withTimeoutOrNull(20_000) { player.state.first { it.durationMs > 0 }.durationMs }
+                    val result = try {
+                        Result.success(jellyfin.communitySegments(item, durationMs))
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
+                    android.util.Log.i(
+                        "xFIN-vod",
+                        "introdb: " + result.fold(
+                            { s -> if (s.isEmpty()) "none" else s.joinToString { "${it.type} ${it.startMs}-${it.endMs}" } },
+                            { e -> "failed ${e.javaClass.simpleName}: ${e.message}" },
+                        ),
+                    )
+                    communitySegments.value = result.getOrNull().orEmpty()
                 }
                 if (item.kind == MediaKind.EPISODE && item.seriesId != null) {
                     launch { _ui.update { it.copy(upNext = runCatching { jellyfin.nextEpisode(route.sourceId, item.seriesId!!, item.id) }.getOrNull()) } }

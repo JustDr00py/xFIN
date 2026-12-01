@@ -59,8 +59,16 @@ data class MediaVersion(
 
 enum class SegmentType { INTRO, RECAP, OUTRO }
 
-/** A part of a title the player offers to skip, from the server's intro and credits markers. */
+/** A part of a title the player offers to skip, from the server's markers or TheIntroDB. */
 data class MediaSegment(val type: SegmentType, val startMs: Long, val endMs: Long)
+
+/**
+ * A title's ids in the public metadata databases, for looking it up elsewhere (TheIntroDB). For an
+ * episode these are its show's ids; the season and episode numbers pick the episode.
+ */
+data class ExternalIds(val tvdb: String? = null, val tmdb: String? = null, val imdb: String? = null) {
+    val isEmpty: Boolean get() = tvdb == null && tmdb == null && imdb == null
+}
 
 /** A top-level library ("Movies", "Shows") on a server. */
 /**

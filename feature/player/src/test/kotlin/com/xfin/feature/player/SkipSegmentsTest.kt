@@ -39,6 +39,18 @@ class SkipSegmentsTest {
         assertEquals("Skip intro", intro.skipLabel)
         assertEquals("Skip credits", credits.skipLabel)
     }
+
+    @Test
+    fun communityMarkersFillOnlyKindsTheServerLacks() {
+        val communityIntro = MediaSegment(SegmentType.INTRO, startMs = 61_000, endMs = 118_000)
+        val communityCredits = MediaSegment(SegmentType.OUTRO, startMs = 1_290_000, endMs = 1_380_000)
+        assertEquals(
+            listOf(recap, intro, communityCredits),
+            mergeSegments(server = listOf(recap, intro), community = listOf(communityIntro, communityCredits)),
+        )
+        assertEquals(listOf(communityIntro), mergeSegments(server = emptyList(), community = listOf(communityIntro)))
+        assertEquals(segments, mergeSegments(server = segments, community = emptyList()))
+    }
 }
 
 class SegmentRetryTest {

@@ -15,6 +15,7 @@ import com.xfin.core.model.LibraryCategory
 import com.xfin.core.model.LibraryView
 import com.xfin.core.model.MediaItem
 import com.xfin.core.model.MediaKind
+import com.xfin.core.model.ExternalIds
 import com.xfin.core.model.MediaSegment
 import com.xfin.core.model.SegmentType
 import com.xfin.core.model.Source
@@ -319,6 +320,16 @@ class JellyfinRepository @Inject constructor(
             val type = SEGMENT_TYPES[s.type] ?: return@mapNotNull null
             MediaSegment(type, s.startTicks / TICKS_PER_MS, s.endTicks / TICKS_PER_MS)
         }
+    }
+
+    /**
+     * The TVDB/TMDB/IMDb ids the server's metadata has for [itemId] (pass a series id for an
+     * episode's show); null when it has none.
+     */
+    suspend fun externalIds(sourceId: Long, itemId: String): ExternalIds? = call(sourceId) { c ->
+        val ids = c.api.libraryApi.getItem(itemId = UUID.fromString(itemId), userId = c.userId).content.providerIds.orEmpty()
+        fun id(key: String) = ids.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value?.trim()?.takeIf { it.isNotEmpty() }
+        ExternalIds(tvdb = id("Tvdb"), tmdb = id("Tmdb"), imdb = id("Imdb")).takeUnless { it.isEmpty }
     }
 
     suspend fun setPlayed(sourceId: Long, itemId: String, played: Boolean) = call(sourceId) { c ->

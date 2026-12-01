@@ -11,6 +11,7 @@ import com.xfin.core.model.SourceType
 import com.xfin.core.model.VodStream
 import com.xfin.data.jellyfin.JellyfinRepository
 import com.xfin.data.jellyfin.LibrarySort
+import com.xfin.data.sources.SkipPreferences
 import com.xfin.data.sources.SourceRepository
 import com.xfin.data.sources.VodRepository
 import com.xfin.data.sources.VodSort
@@ -30,6 +31,8 @@ class LibraryRepository @Inject constructor(
     private val jellyfin: JellyfinRepository,
     private val vod: VodRepository,
     private val sources: SourceRepository,
+    private val introDb: IntroDbClient,
+    private val skipPrefs: SkipPreferences,
 ) {
     private val types = ConcurrentHashMap<Long, SourceType>()
 
@@ -138,6 +141,27 @@ class LibraryRepository @Inject constructor(
     /** Intro, recap and credits markers to offer skipping; provider VOD has none. */
     suspend fun segments(sourceId: Long, itemId: String): List<MediaSegment> =
         if (isVod(sourceId)) emptyList() else jellyfin.segments(sourceId, itemId)
+
+    /**
+     * Crowd-sourced markers from TheIntroDB for a movie or episode playing a file of [durationMs],
+     * found by the ids the server or provider has for it. Empty when turned off in settings, when
+     * the title has no ids, or when nobody has submitted it.
+     */
+    suspend fun communitySegments(item: MediaItem, durationMs: Long?): List<MediaSegment> {
+        if (!skipPrefs.useIntroDb.value) return emptyList()
+        val episode = item.kind == MediaKind.EPISODE
+        if (!episode && item.kind != MediaKind.MOVIE) return emptyList()
+        val idsOf = if (episode) item.seriesId ?: return emptyList() else item.id
+        val ids = (if (isVod(item.sourceId)) vod.externalIds(item.sourceId, item.id) else jellyfin.externalIds(item.sourceId, idsOf))
+            ?: return emptyList()
+        val query = IntroDbQuery(
+            ids = ids,
+            season = if (episode) item.seasonNumber ?: return emptyList() else null,
+            episode = if (episode) item.episodeNumber ?: return emptyList() else null,
+            durationMs = durationMs,
+        )
+        return introDb.segments(query)
+    }
 
     /** Whether a failed direct play can be retried as a server transcode. */
     suspend fun canTranscode(sourceId: Long): Boolean = !isVod(sourceId)

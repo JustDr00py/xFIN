@@ -74,6 +74,7 @@ internal fun SettingsScreen(
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val refresh by viewModel.refreshState.collectAsStateWithLifecycle()
     val epgState by viewModel.epgState.collectAsStateWithLifecycle()
+    val useIntroDb by viewModel.useIntroDb.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<Source?>(null) }
     var editingGuide by remember { mutableStateOf<Source?>(null) }
     val isTv = LocalIsTv.current
@@ -129,6 +130,21 @@ internal fun SettingsScreen(
                         modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onOpenGroups),
                     )
                 }
+            }
+
+            item {
+                Spacer(Modifier.size(24.dp))
+                SectionTitle("Playback")
+                // The whole row toggles, so the TV remote's OK works on it.
+                ListItem(
+                    headlineContent = { Text("Skip markers from TheIntroDB") },
+                    supportingContent = {
+                        Text("When the server has no intro or credits markers, look them up online. This shares which title is playing with theintrodb.org.")
+                    },
+                    trailingContent = { Switch(checked = useIntroDb, onCheckedChange = null) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable { viewModel.setUseIntroDb(!useIntroDb) },
+                )
             }
 
             item {

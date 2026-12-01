@@ -44,6 +44,9 @@ data class XtreamMovieInfo(
     val year: Int?,
     val rating: Float?,
     val extension: String?,
+    /** TMDB movie id, when the provider's metadata has it. */
+    val tmdbId: String? = null,
+    val imdbId: String? = null,
 )
 
 data class XtreamEpisode(
@@ -69,6 +72,9 @@ data class XtreamSeriesInfo(
     val year: Int?,
     val seasons: List<XtreamSeason>,
     val episodes: List<XtreamEpisode>,
+    /** TMDB show id, when the provider's metadata has it. */
+    val tmdbId: String? = null,
+    val imdbId: String? = null,
 )
 
 internal object XtreamVodParsing {
@@ -119,6 +125,8 @@ internal object XtreamVodParsing {
             year = yearOf(info?.string("releasedate") ?: info?.string("release_date")),
             rating = info?.rating(),
             extension = data?.string("container_extension")?.takeIf { it.isNotBlank() },
+            tmdbId = info?.tmdbId() ?: data?.tmdbId(),
+            imdbId = info?.imdbId(),
         )
     }
 
@@ -163,8 +171,17 @@ internal object XtreamVodParsing {
             year = yearOf(info?.string("releaseDate") ?: info?.string("release_date")),
             seasons = seasonList,
             episodes = episodes,
+            tmdbId = info?.tmdbId(),
+            imdbId = info?.imdbId(),
         )
     }
+
+    /** Providers name it "tmdb_id" or "tmdb", as a number or a string; "0" means unknown. */
+    private fun JsonObject.tmdbId(): String? = (string("tmdb_id") ?: string("tmdb"))?.trim()
+        ?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) && it.trimStart('0').isNotEmpty() }
+
+    private fun JsonObject.imdbId(): String? = (string("imdb_id") ?: string("imdb"))?.trim()
+        ?.takeIf { Regex("""tt\d{7,8}""").matches(it) }
 
     private fun JsonObject.rating(): Float? =
         (string("rating_5based")?.toFloatOrNull()?.takeIf { it > 0 }?.times(2) ?: string("rating")?.toFloatOrNull())

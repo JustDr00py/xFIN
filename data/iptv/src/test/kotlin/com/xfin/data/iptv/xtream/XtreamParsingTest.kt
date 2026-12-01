@@ -80,4 +80,21 @@ class XtreamParsingTest {
         assertEquals("https://my-host/logos/uploads/sports.png", categories[0].icon)
         assertEquals(listOf(null, null, null, null), categories.drop(1).map { it.icon })
     }
+
+    @Test
+    fun `movie and series info carry tmdb and imdb ids`() {
+        val movie = XtreamVodParsing.movieInfo(json("""{"info":{"tmdb_id":603,"imdb_id":"tt0133093"},"movie_data":{}}"""))
+        assertEquals("603", movie?.tmdbId)
+        assertEquals("tt0133093", movie?.imdbId)
+        val series = XtreamVodParsing.seriesInfo(json("""{"info":{"tmdb":"71728"},"episodes":{}}"""))
+        assertEquals("71728", series?.tmdbId)
+        assertNull(series?.imdbId)
+    }
+
+    @Test
+    fun `blank or zero tmdb ids are unknown`() {
+        assertNull(XtreamVodParsing.movieInfo(json("""{"info":{"tmdb_id":"0","imdb_id":""}}"""))?.tmdbId)
+        assertNull(XtreamVodParsing.movieInfo(json("""{"info":{"tmdb_id":""}}"""))?.tmdbId)
+        assertNull(XtreamVodParsing.seriesInfo(json("""{"info":{"tmdb":"n/a"}}"""))?.tmdbId)
+    }
 }

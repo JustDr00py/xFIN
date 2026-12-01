@@ -8,6 +8,7 @@ import com.xfin.core.model.RefreshState
 import com.xfin.core.model.Source
 import com.xfin.data.sources.ChannelRepository
 import com.xfin.data.sources.EpgRepository
+import com.xfin.data.sources.SkipPreferences
 import com.xfin.data.sources.SourceRepository
 import com.xfin.data.sources.backup.BackupRepository
 import com.xfin.core.model.EpgRefreshState
@@ -26,7 +27,13 @@ class SettingsViewModel @Inject constructor(
     private val channels: ChannelRepository,
     private val epg: EpgRepository,
     private val backups: BackupRepository,
+    private val skipPrefs: SkipPreferences,
 ) : ViewModel() {
+
+    /** Look up skip markers on TheIntroDB when the server has none. */
+    val useIntroDb: StateFlow<Boolean> = skipPrefs.useIntroDb
+
+    fun setUseIntroDb(on: Boolean) = skipPrefs.setUseIntroDb(on)
 
     val epgState: StateFlow<EpgRefreshState> = epg.state
 
