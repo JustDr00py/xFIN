@@ -116,7 +116,11 @@ class VodPlayerViewModel @Inject constructor(
                     communitySegments.value = result.getOrNull().orEmpty()
                 }
                 if (item.kind == MediaKind.EPISODE && item.seriesId != null) {
-                    launch { _ui.update { it.copy(upNext = runCatching { jellyfin.nextEpisode(route.sourceId, item.seriesId!!, item.id) }.getOrNull()) } }
+                    launch {
+                        val next = runCatching { jellyfin.nextEpisode(route.sourceId, item.seriesId!!, item.id) }.getOrNull()
+                        android.util.Log.i("xFIN-vod", "up next after ${item.episodeLabel}: ${next?.episodeLabel ?: "none"}")
+                        _ui.update { it.copy(upNext = next) }
+                    }
                 }
             } catch (e: Exception) {
                 android.util.Log.w("xFIN-vod", "playback setup failed", e)

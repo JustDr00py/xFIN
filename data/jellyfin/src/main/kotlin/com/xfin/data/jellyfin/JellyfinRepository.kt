@@ -296,15 +296,26 @@ class JellyfinRepository @Inject constructor(
      * After a regular episode, specials (season 0) the server places in between are skipped.
      */
     suspend fun nextEpisode(sourceId: Long, seriesId: String, episodeId: String): MediaItem? = call(sourceId) { c ->
-        val items = c.api.showApi.getEpisodes(
+        val id = UUID.fromString(episodeId)
+        suspend fun list(startAt: UUID?, limit: Int?) = c.api.showApi.getEpisodes(
             seriesId = UUID.fromString(seriesId),
             userId = c.userId,
-            startItemId = UUID.fromString(episodeId),
+            startItemId = startAt,
             isMissing = false,
-            limit = 50,
+            limit = limit,
             enableUserData = true,
         ).content.items
-        val current = items.firstOrNull() ?: return@call null
+        var items = list(id, 50)
+        if (items.firstOrNull()?.id != id) {
+            // Some servers (blockbustr) ignore startItemId and list from the first episode, which
+            // would make "Up next" always S1 E2. Find the episode in the whole list instead.
+            val all = list(null, null)
+            val index = all.indexOfFirst { it.id == id }
+            android.util.Log.i("xFIN-vod", "up next: server ignored startItemId (listed from ${items.firstOrNull()?.let { "S${it.parentIndexNumber}E${it.indexNumber}" }}); found at $index of ${all.size}")
+            if (index < 0) return@call null
+            items = all.drop(index)
+        }
+        val current = items.first()
         val following = items.drop(1)
         val next = if (current.parentIndexNumber == 0) following.firstOrNull()
             else following.firstOrNull { it.parentIndexNumber != 0 }
