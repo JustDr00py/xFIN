@@ -14,6 +14,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -45,8 +50,20 @@ internal fun ItemActionsDialog(item: MediaItem, onAction: (ItemAction) -> Unit, 
         }
     }
     val first = remember { FocusRequester() }
+    // The menu opens on a long press of OK while the button is still down. Its repeats and its
+    // release would otherwise land on the first option and pick it, so OK only counts once it has
+    // been pressed again after the menu opened.
+    val freshPress = remember { BooleanArray(1) }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.onPreviewKeyEvent { event ->
+                if (event.key !in SELECT_KEYS) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) freshPress[0] = true
+                !freshPress[0]
+            },
+        ) {
             Column(Modifier.widthIn(min = 280.dp).padding(vertical = 16.dp)) {
                 Text(
                     item.seriesName ?: item.name,
@@ -72,3 +89,6 @@ internal fun ItemActionsDialog(item: MediaItem, onAction: (ItemAction) -> Unit, 
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
 }
+
+/** Remote and keyboard keys that pick the focused option. */
+private val SELECT_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
