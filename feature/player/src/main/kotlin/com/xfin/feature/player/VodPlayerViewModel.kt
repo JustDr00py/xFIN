@@ -70,7 +70,22 @@ class VodPlayerViewModel @Inject constructor(
                 player.play(s)
                 jellyfin.reportStart(s, route.startMs)
                 // Older servers have no segments endpoint: no skip button then, nothing else changes.
-                launch { _ui.update { it.copy(segments = runCatching { jellyfin.segments(route.sourceId, item.id) }.getOrDefault(emptyList())) } }
+                // A server may find an episode's markers only after the first ask, so ask again.
+                launch {
+                    val segments = fetchSegmentsWithRetry(
+                        fetch = { jellyfin.segments(route.sourceId, item.id) },
+                        onAttempt = { attempt, result ->
+                            android.util.Log.i(
+                                "xFIN-vod",
+                                "segments try ${attempt + 1}: " + result.fold(
+                                    { s -> if (s.isEmpty()) "none" else s.joinToString { "${it.type} ${it.startMs}-${it.endMs}" } },
+                                    { e -> "failed ${e.javaClass.simpleName}: ${e.message}" },
+                                ),
+                            )
+                        },
+                    )
+                    _ui.update { it.copy(segments = segments) }
+                }
                 if (item.kind == MediaKind.EPISODE && item.seriesId != null) {
                     launch { _ui.update { it.copy(upNext = runCatching { jellyfin.nextEpisode(route.sourceId, item.seriesId!!, item.id) }.getOrNull()) } }
                 }

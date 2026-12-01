@@ -40,3 +40,46 @@ class SkipSegmentsTest {
         assertEquals("Skip credits", credits.skipLabel)
     }
 }
+
+class SegmentRetryTest {
+    private val intro = MediaSegment(SegmentType.INTRO, startMs = 60_000, endMs = 120_000)
+
+    private fun run(answers: List<() -> List<MediaSegment>>, waits: MutableList<Long>): Pair<List<MediaSegment>, Int> {
+        var calls = 0
+        val got = kotlinx.coroutines.runBlocking {
+            fetchSegmentsWithRetry(
+                fetch = { answers[calls++]() },
+                delaysMs = listOf(5L, 15L, 40L),
+                wait = { waits += it },
+            )
+        }
+        return got to calls
+    }
+
+    @Test
+    fun firstAnswerWithSegmentsIsKept() {
+        val waits = mutableListOf<Long>()
+        val (got, calls) = run(listOf({ listOf(intro) }), waits)
+        assertEquals(listOf(intro), got)
+        assertEquals(1, calls)
+        assertEquals(emptyList<Long>(), waits)
+    }
+
+    @Test
+    fun asksAgainWhileTheServerHasNoneYet() {
+        val waits = mutableListOf<Long>()
+        val (got, calls) = run(listOf({ emptyList() }, { error("network") }, { listOf(intro) }), waits)
+        assertEquals(listOf(intro), got)
+        assertEquals(3, calls)
+        assertEquals(listOf(5L, 15L), waits)
+    }
+
+    @Test
+    fun givesUpAfterTheLastDelay() {
+        val waits = mutableListOf<Long>()
+        val (got, calls) = run(List(4) { { emptyList<MediaSegment>() } }, waits)
+        assertEquals(emptyList<MediaSegment>(), got)
+        assertEquals(4, calls)
+        assertEquals(listOf(5L, 15L, 40L), waits)
+    }
+}
