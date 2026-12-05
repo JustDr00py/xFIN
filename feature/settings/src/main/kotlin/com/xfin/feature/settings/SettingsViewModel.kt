@@ -8,6 +8,7 @@ import com.xfin.core.model.RefreshState
 import com.xfin.core.model.Source
 import com.xfin.data.sources.ChannelRepository
 import com.xfin.data.sources.EpgRepository
+import com.xfin.data.sources.PlaybackPreferences
 import com.xfin.data.sources.SkipPreferences
 import com.xfin.data.sources.SourceRepository
 import com.xfin.data.sources.backup.BackupRepository
@@ -28,7 +29,18 @@ class SettingsViewModel @Inject constructor(
     private val epg: EpgRepository,
     private val backups: BackupRepository,
     private val skipPrefs: SkipPreferences,
+    private val playbackPrefs: PlaybackPreferences,
 ) : ViewModel() {
+
+    /** Minutes of playback without a button press before asking "Still watching?"; 0 is off. */
+    val stillWatchingMinutes: StateFlow<Int> = playbackPrefs.stillWatchingMinutes
+
+    /** Steps to the next choice, wrapping from the longest back to off. */
+    fun cycleStillWatching() {
+        val choices = PlaybackPreferences.STILL_WATCHING_CHOICES
+        val next = choices[(choices.indexOf(stillWatchingMinutes.value) + 1).mod(choices.size)]
+        playbackPrefs.setStillWatchingMinutes(next)
+    }
 
     /** Look up skip markers on TheIntroDB when the server has none. */
     val useIntroDb: StateFlow<Boolean> = skipPrefs.useIntroDb

@@ -104,6 +104,8 @@ internal fun VodPlayerScreen(
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val vod = viewModel.player
     val isTv = LocalIsTv.current
+    val stillWatchingMinutes by viewModel.stillWatchingMinutes.collectAsStateWithLifecycle()
+    val stillWatching = rememberStillWatchingState()
 
     var overlay by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf(false) }
@@ -163,6 +165,21 @@ internal fun VodPlayerScreen(
         }
     }
     BackHandler(enabled = panel) { panel = false }
+    // Phone Back while asking means "yes, still here".
+    BackHandler(enabled = stillWatching.phase == StillWatchingState.Phase.Asking) {
+        viewModel.idle.touch()
+        stillWatching.phase = StillWatchingState.Phase.Watching
+    }
+    var stillWatchingWasShowing by remember { mutableStateOf(false) }
+    LaunchedEffect(stillWatching.showing) {
+        if (stillWatching.showing) {
+            panel = false
+            overlay = false
+        } else if (stillWatchingWasShowing) {
+            runCatching { focus.requestFocus() }
+        }
+        stillWatchingWasShowing = stillWatching.showing
+    }
 
     val presentation = rememberPresentationState(vod.player)
     val inPip = rememberIsInPip()
@@ -171,7 +188,7 @@ internal fun VodPlayerScreen(
     val segment = ui.segments.skippableAt(playback.positionMs)
     val skip = segment?.takeIf {
         (overlay || playback.positionMs < it.startMs + SKIP_PROMPT_MS) &&
-            !(isTv && buttonsActive && overlay) && !panel && !inPip && !playback.ended &&
+            !(isTv && buttonsActive && overlay) && !panel && !inPip && !playback.ended && !stillWatching.showing &&
             ui.error == null && playback.error == null
     }
     val scale = rememberVideoScale()
@@ -186,6 +203,20 @@ internal fun VodPlayerScreen(
             .focusRequester(focus)
             .focusable()
             .onPreviewKeyEvent { event ->
+                // The "Still watching?" card has the keys. Back on it means "still here" while asking.
+                if (stillWatching.showing) {
+                    if (isTv && event.key.nativeKeyCode == KeyEvent.KEYCODE_BACK) {
+                        if (event.type == KeyEventType.KeyUp) {
+                            if (stillWatching.stopped) onBack()
+                            else {
+                                viewModel.idle.touch()
+                                stillWatching.phase = StillWatchingState.Phase.Watching
+                            }
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    return@onPreviewKeyEvent false
+                }
                 // TV: Back closes the panel, then hides the controls, before leaving. Handled here
                 // rather than with BackHandler: with focus on a control, Compose spends Back on
                 // clearing that focus, so the handler never runs.
@@ -274,7 +305,7 @@ internal fun VodPlayerScreen(
             CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(52.dp))
         }
 
-        AnimatedVisibility(overlay && !panel && !inPip, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(overlay && !panel && !inPip && !stillWatching.showing, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Controls(
                 item = ui.item,
                 playback = playback,
@@ -328,8 +359,20 @@ internal fun VodPlayerScreen(
             )
         }
 
+        StillWatching(
+            state = stillWatching,
+            playing = playback.playing,
+            timeoutMs = stillWatchingMinutes * 60_000L,
+            idle = viewModel.idle,
+            visible = !inPip,
+            onStop = { vod.player.pause() },
+            onContinue = { vod.player.play() },
+            modifier = Modifier.align(Alignment.BottomEnd),
+        )
+
         val next = ui.upNext
-        if (playback.ended) {
+        // Up Next waits for the "Still watching?" answer, so it can't play on by itself meanwhile.
+        if (playback.ended && !stillWatching.showing) {
             if (next != null) {
                 UpNext(
                     next = next,

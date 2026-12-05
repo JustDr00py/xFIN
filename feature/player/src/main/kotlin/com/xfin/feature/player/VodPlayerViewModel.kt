@@ -10,10 +10,12 @@ import com.xfin.core.model.MediaItem
 import com.xfin.core.model.MediaKind
 import com.xfin.core.model.MediaSegment
 import com.xfin.core.model.VodStream
+import com.xfin.core.player.IdleTracker
 import com.xfin.core.player.VodPlayer
 import com.xfin.core.player.VodPlayerState
 import com.xfin.data.jellyfin.VersionPreferences
 import com.xfin.data.library.LibraryRepository
+import com.xfin.data.sources.PlaybackPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +55,11 @@ class VodPlayerViewModel @Inject constructor(
     private val jellyfin: LibraryRepository,
     private val versions: VersionPreferences,
     val player: VodPlayer,
+    /** For the "Still watching?" check. */
+    val idle: IdleTracker,
+    playbackPrefs: PlaybackPreferences,
 ) : ViewModel() {
+    val stillWatchingMinutes: StateFlow<Int> = playbackPrefs.stillWatchingMinutes
     private val route = savedState.toRoute<VodPlayerRoute>()
     private var stream: VodStream? = null
 

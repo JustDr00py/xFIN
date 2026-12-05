@@ -18,9 +18,11 @@ import com.xfin.core.model.encode
 import kotlinx.coroutines.flow.flatMapLatest
 import com.xfin.core.player.LivePlayer
 import com.xfin.core.player.LivePlayerState
+import com.xfin.core.player.IdleTracker
 import com.xfin.core.player.LiveSession
 import com.xfin.data.sources.ChannelRepository
 import com.xfin.data.sources.EpgRepository
+import com.xfin.data.sources.PlaybackPreferences
 import com.xfin.data.sources.SourceRepository
 import com.xfin.data.sources.Perf
 import com.xfin.data.sources.minuteTicks
@@ -71,7 +73,12 @@ class PlayerViewModel @Inject constructor(
     private val epg: EpgRepository,
     sources: SourceRepository,
     private val session: LiveSession,
+    /** For the "Still watching?" check. */
+    val idle: IdleTracker,
+    playbackPrefs: PlaybackPreferences,
 ) : ViewModel() {
+    val stillWatchingMinutes: StateFlow<Int> = playbackPrefs.stillWatchingMinutes
+
     /** Shared with the guide's preview, so it outlives this screen (see [LiveSession]). */
     val livePlayer: LivePlayer = session.player()
 

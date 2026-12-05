@@ -83,6 +83,8 @@ internal fun PlayerScreen(
     val miniGuide = viewModel.miniGuide.collectAsLazyPagingItems()
     val player = viewModel.livePlayer.player
     val isTv = LocalIsTv.current
+    val stillWatchingMinutes by viewModel.stillWatchingMinutes.collectAsStateWithLifecycle()
+    val stillWatching = rememberStillWatchingState()
 
     var overlayVisible by remember { mutableStateOf(true) }
     // The "Under the Hood" stats panel; stays up until toggled off.
@@ -121,7 +123,8 @@ internal fun PlayerScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_START, app) {
         if (stopped) {
             stopped = false
-            viewModel.resume()
+            // Stopped because nobody was watching: stays stopped until someone says so.
+            if (!stillWatching.stopped) viewModel.resume()
         }
     }
     LaunchedEffect(ui.channel?.id) { if (ui.channel != null) poke() }
@@ -133,6 +136,22 @@ internal fun PlayerScreen(
     }
     LaunchedEffect(panelOpen, guideOpen) { if (!panelOpen && !guideOpen) focus.requestFocus() }
     BackHandler(enabled = panelOpen) { panelOpen = false }
+    // Phone Back while asking means "yes, still here".
+    BackHandler(enabled = stillWatching.phase == StillWatchingState.Phase.Asking) {
+        viewModel.idle.touch()
+        stillWatching.phase = StillWatchingState.Phase.Watching
+    }
+    var stillWatchingWasShowing by remember { mutableStateOf(false) }
+    LaunchedEffect(stillWatching.showing) {
+        if (stillWatching.showing) {
+            panelOpen = false
+            guideOpen = false
+            overlayVisible = false
+        } else if (stillWatchingWasShowing) {
+            runCatching { focus.requestFocus() }
+        }
+        stillWatchingWasShowing = stillWatching.showing
+    }
     BackHandler(enabled = guideOpen) { guideOpen = false }
     BackHandler(enabled = categoriesOpen) {
         categoriesOpen = false
@@ -154,6 +173,20 @@ internal fun PlayerScreen(
             .focusRequester(focus)
             .focusable()
             .onPreviewKeyEvent { event ->
+                // The "Still watching?" card has the keys. Back on it means "still here" while asking.
+                if (stillWatching.showing) {
+                    if (isTv && event.key.nativeKeyCode == KeyEvent.KEYCODE_BACK) {
+                        if (event.type == KeyEventType.KeyUp) {
+                            if (stillWatching.stopped) onBack()
+                            else {
+                                viewModel.idle.touch()
+                                stillWatching.phase = StillWatchingState.Phase.Watching
+                            }
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    return@onPreviewKeyEvent false
+                }
                 // TV: Back closes the innermost open panel. Handled here rather than with BackHandler:
                 // with focus on a panel item, Compose spends Back on clearing that focus.
                 if (isTv && event.key.nativeKeyCode == KeyEvent.KEYCODE_BACK && (panelOpen || guideOpen)) {
@@ -259,7 +292,7 @@ internal fun PlayerScreen(
         }
 
         ChannelOverlay(
-            visible = overlayVisible && !panelOpen && !guideOpen && !inPip,
+            visible = overlayVisible && !panelOpen && !guideOpen && !inPip && !stillWatching.showing,
             ui = ui,
             playback = playback,
             nowNext = nowNext,
@@ -293,7 +326,7 @@ internal fun PlayerScreen(
         }
 
         val error = ui.resolveError ?: playback.error
-        if (error != null && !panelOpen && !guideOpen && !inPip) {
+        if (error != null && !panelOpen && !guideOpen && !inPip && !stillWatching.showing) {
             ErrorCard(
                 message = error,
                 onRetry = viewModel::retry,
@@ -301,6 +334,18 @@ internal fun PlayerScreen(
                 modifier = Modifier.align(Alignment.Center),
             )
         }
+
+        StillWatching(
+            state = stillWatching,
+            playing = playback.playing,
+            timeoutMs = stillWatchingMinutes * 60_000L,
+            idle = viewModel.idle,
+            visible = !inPip,
+            // Stopping frees the provider connection the stream holds.
+            onStop = viewModel::suspend,
+            onContinue = viewModel::resume,
+            modifier = Modifier.align(Alignment.BottomEnd),
+        )
 
         if (ui.numberEntry.isNotEmpty()) {
             Text(

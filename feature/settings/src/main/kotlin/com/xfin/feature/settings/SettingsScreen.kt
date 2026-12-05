@@ -75,6 +75,7 @@ internal fun SettingsScreen(
     val refresh by viewModel.refreshState.collectAsStateWithLifecycle()
     val epgState by viewModel.epgState.collectAsStateWithLifecycle()
     val useIntroDb by viewModel.useIntroDb.collectAsStateWithLifecycle()
+    val stillWatching by viewModel.stillWatchingMinutes.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<Source?>(null) }
     var editingGuide by remember { mutableStateOf<Source?>(null) }
     val isTv = LocalIsTv.current
@@ -144,6 +145,20 @@ internal fun SettingsScreen(
                     trailingContent = { Switch(checked = useIntroDb, onCheckedChange = null) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable { viewModel.setUseIntroDb(!useIntroDb) },
+                )
+                Spacer(Modifier.size(8.dp))
+                // OK steps through the choices: Off, 1, 2, 3, 4 hours.
+                ListItem(
+                    headlineContent = { Text("Ask if you're still watching") },
+                    supportingContent = {
+                        Text(
+                            if (stillWatching == 0) "Off: playback runs until you stop it."
+                            else "After ${hours(stillWatching)} without a button press, ask before carrying on. If nobody answers, playback stops and the screen can sleep.",
+                        )
+                    },
+                    trailingContent = { Text(if (stillWatching == 0) "Off" else hours(stillWatching), style = MaterialTheme.typography.labelLarge) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = viewModel::cycleStillWatching),
                 )
             }
 
@@ -339,3 +354,5 @@ private fun GuideUrlDialog(source: Source, onSave: (String) -> Unit, onDismiss: 
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+private fun hours(minutes: Int): String = (minutes / 60).let { if (it == 1) "1 hour" else "$it hours" }

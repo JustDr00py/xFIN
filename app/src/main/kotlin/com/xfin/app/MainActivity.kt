@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xfin.app.navigation.XfinNavHost
 import com.xfin.core.designsystem.component.LocalIsTv
 import com.xfin.core.designsystem.theme.XfinTheme
+import com.xfin.core.player.IdleTracker
 import com.xfin.core.player.LiveSession
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -40,6 +41,13 @@ class MainActivity : ComponentActivity(), PipHost {
     private val viewModel: MainViewModel by viewModels()
 
     @Inject lateinit var liveSession: LiveSession
+    @Inject lateinit var idleTracker: IdleTracker
+
+    /** Any key or touch: someone is still watching. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        idleTracker.touch()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { viewModel.sources.value == null }
