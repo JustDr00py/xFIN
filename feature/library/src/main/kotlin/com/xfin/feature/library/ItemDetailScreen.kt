@@ -97,6 +97,7 @@ private data class VersionChoice(val item: MediaItem, val startMs: Long, val fai
 @Composable
 internal fun ItemDetailScreen(
     onOpenItem: (sourceId: Long, itemId: String) -> Unit,
+    onOpenPerson: (PersonRoute) -> Unit,
     onPlay: (sourceId: Long, itemId: String, startMs: Long, mediaSourceId: String?) -> Unit,
     onBack: () -> Unit,
     viewModel: ItemDetailViewModel = hiltViewModel(),
@@ -234,7 +235,9 @@ internal fun ItemDetailScreen(
             }
             // Above the seasons, so a long episode list doesn't push it out of reach.
             if (item.people.isNotEmpty()) {
-                item(key = "cast") { CastRow(item.people, gutter) }
+                item(key = "cast") { CastRow(item.people, gutter) { person ->
+                    person.id?.let { onOpenPerson(PersonRoute(item.sourceId, it, person.name, person.imageUrl)) }
+                } }
             }
             if (item.kind == MediaKind.SERIES && state.seasons.isNotEmpty()) {
                 item {

@@ -270,6 +270,21 @@ class JellyfinRepository @Inject constructor(
             .map { it.toMediaItem(c.api, sourceId) }
     }
 
+    /** Movies and shows on this server that [personId] appears in or worked on, newest first. */
+    suspend fun personItems(sourceId: Long, personId: String, limit: Int = 200): List<MediaItem> = call(sourceId) { c ->
+        c.api.libraryApi.getItems(
+            userId = c.userId,
+            personIds = listOf(UUID.fromString(personId)),
+            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+            recursive = true,
+            sortBy = listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME),
+            sortOrder = listOf(SortOrder.DESCENDING, SortOrder.ASCENDING),
+            limit = limit,
+            fields = ROW_FIELDS,
+            enableUserData = true,
+        ).content.items.map { it.toMediaItem(c.api, sourceId) }
+    }
+
     suspend fun seasons(sourceId: Long, seriesId: String): List<MediaItem> = call(sourceId) { c ->
         c.api.showApi.getSeasons(seriesId = UUID.fromString(seriesId), userId = c.userId, isMissing = false, enableUserData = true)
             .content.items.map { it.toMediaItem(c.api, sourceId) }

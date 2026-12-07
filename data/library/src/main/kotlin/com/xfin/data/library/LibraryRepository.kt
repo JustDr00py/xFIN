@@ -111,6 +111,13 @@ class LibraryRepository @Inject constructor(
     suspend fun item(sourceId: Long, itemId: String): MediaItem =
         if (isVod(sourceId)) vod.item(sourceId, itemId) else jellyfin.item(sourceId, itemId)
 
+    /**
+     * Titles a cast or crew member is in, for their page. Only media servers know who is in what;
+     * Xtream cast is plain names, so it has no [CastMember.id] to ask with.
+     */
+    suspend fun personItems(sourceId: Long, personId: String): List<MediaItem> =
+        if (isVod(sourceId)) emptyList() else jellyfin.personItems(sourceId, personId)
+
     /** "More like this" for a details page: titles from the same source, never [item] itself. */
     suspend fun similar(item: MediaItem, limit: Int = 20): List<MediaItem> =
         if (isVod(item.sourceId)) vod.similar(item.sourceId, item, limit) else jellyfin.similar(item.sourceId, item, limit)

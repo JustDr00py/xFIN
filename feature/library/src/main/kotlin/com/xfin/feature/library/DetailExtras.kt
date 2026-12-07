@@ -1,6 +1,7 @@
 package com.xfin.feature.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,10 +47,11 @@ private fun DetailRow(title: String, gutter: Dp, content: @Composable () -> Unit
 
 /**
  * Cast and crew as round headshots (initials when there is none) with the character or job below.
- * The cards take focus on TV only so the D-pad can scroll the row; they don't open anything yet.
+ * Selecting someone with a source id opens their other titles; on TV every card takes focus so the
+ * D-pad can scroll the row.
  */
 @Composable
-internal fun CastRow(people: List<CastMember>, gutter: Dp) {
+internal fun CastRow(people: List<CastMember>, gutter: Dp, onOpen: (CastMember) -> Unit) {
     if (people.isEmpty()) return
     val isTv = LocalIsTv.current
     val width = if (isTv) 112.dp else 88.dp
@@ -61,14 +63,14 @@ internal fun CastRow(people: List<CastMember>, gutter: Dp) {
         ) {
             // Names can repeat (an actor who also directs), so the key includes the position.
             itemsIndexed(people, key = { index, p -> "$index:${p.name}" }) { _, person ->
-                CastCard(person, width)
+                CastCard(person, width, onClick = { onOpen(person) })
             }
         }
     }
 }
 
 @Composable
-private fun CastCard(person: CastMember, width: Dp) {
+private fun CastCard(person: CastMember, width: Dp, onClick: () -> Unit) {
     Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
         val photo: @Composable () -> Unit = {
             Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
@@ -80,9 +82,9 @@ private fun CastCard(person: CastMember, width: Dp) {
             }
         }
         if (LocalIsTv.current) {
-            FocusSurface(onClick = {}, shape = CircleShape, focusedScale = 1.08f) { photo() }
+            FocusSurface(onClick = onClick, shape = CircleShape, focusedScale = 1.08f) { photo() }
         } else {
-            Box(Modifier.clip(CircleShape)) { photo() }
+            Box(Modifier.clip(CircleShape).then(if (person.id != null) Modifier.clickable(onClick = onClick) else Modifier)) { photo() }
         }
         Text(
             person.name,

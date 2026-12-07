@@ -42,6 +42,12 @@ class CastMappingTest {
     }
 
     @Test
+    fun `each member keeps the server's person id, for their page`() {
+        val p = person("Someone", PersonKind.ACTOR)
+        assertEquals(p.id.toString(), listOf(p).toCast(url).single().id)
+    }
+
+    @Test
     fun `nameless and duplicate entries are dropped and the list is capped`() {
         val many = (1..50).map { person("Actor $it", PersonKind.ACTOR) }
         val cast = (listOf(person(" ", PersonKind.ACTOR), person("Actor 1", PersonKind.ACTOR)) + many).toCast(url)

@@ -66,6 +66,8 @@ data class CastMember(
     val role: String? = null,
     val kind: Kind = Kind.ACTOR,
     val imageUrl: String? = null,
+    /** The source's id for this person, to list their other titles; null when it has none (Xtream). */
+    val id: String? = null,
 ) {
     enum class Kind { ACTOR, DIRECTOR, WRITER, OTHER }
 }

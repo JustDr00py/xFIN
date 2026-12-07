@@ -20,6 +20,10 @@ data class CategoryGridRoute(val sourceId: Long, val kind: String, val categoryI
 @Serializable
 data class ItemRoute(val sourceId: Long, val itemId: String)
 
+/** A cast or crew member's titles on [sourceId]; [name] and [imageUrl] show while they load. */
+@Serializable
+data class PersonRoute(val sourceId: Long, val personId: String, val name: String, val imageUrl: String? = null)
+
 /**
  * Asks the title page owning this handle to reopen the version picker for [itemId] (the title or one
  * of its episodes), marking [failedVersionId] as the one that didn't play.
@@ -49,6 +53,7 @@ fun NavGraphBuilder.libraryScreens(
     onOpenItem: (sourceId: Long, itemId: String) -> Unit,
     onOpenLibrary: (LibraryGridRoute) -> Unit,
     onOpenCategory: (CategoryGridRoute) -> Unit,
+    onOpenPerson: (PersonRoute) -> Unit,
     onPlay: (sourceId: Long, itemId: String, startMs: Long, mediaSourceId: String?) -> Unit,
     onConnect: () -> Unit,
     onSearch: () -> Unit,
@@ -88,6 +93,9 @@ fun NavGraphBuilder.libraryScreens(
         CategoryGridScreen(onOpenItem = onOpenItem, onBack = onBack)
     }
     composable<ItemRoute> {
-        ItemDetailScreen(onOpenItem = onOpenItem, onPlay = onPlay, onBack = onBack)
+        ItemDetailScreen(onOpenItem = onOpenItem, onOpenPerson = onOpenPerson, onPlay = onPlay, onBack = onBack)
+    }
+    composable<PersonRoute> {
+        PersonScreen(onOpenItem = onOpenItem, onBack = onBack)
     }
 }

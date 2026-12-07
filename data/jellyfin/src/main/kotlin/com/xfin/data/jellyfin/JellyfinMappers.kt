@@ -136,6 +136,7 @@ internal fun List<BaseItemPerson>.toCast(imageUrl: (UUID, String) -> String): Li
             role = p.role?.trim()?.takeIf { it.isNotEmpty() && kind == CastMember.Kind.ACTOR },
             kind = kind,
             imageUrl = p.primaryImageTag?.let { tag -> imageUrl(p.id, tag) },
+            id = p.id.toString(),
         )
     }
     // Stable sort keeps billing order within each kind; one entry per person and kind.
