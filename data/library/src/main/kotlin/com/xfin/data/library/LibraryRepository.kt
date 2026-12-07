@@ -111,6 +111,10 @@ class LibraryRepository @Inject constructor(
     suspend fun item(sourceId: Long, itemId: String): MediaItem =
         if (isVod(sourceId)) vod.item(sourceId, itemId) else jellyfin.item(sourceId, itemId)
 
+    /** "More like this" for a details page: titles from the same source, never [item] itself. */
+    suspend fun similar(item: MediaItem, limit: Int = 20): List<MediaItem> =
+        if (isVod(item.sourceId)) vod.similar(item.sourceId, item, limit) else jellyfin.similar(item.sourceId, item, limit)
+
     suspend fun seasons(sourceId: Long, seriesId: String): List<MediaItem> =
         if (isVod(sourceId)) vod.seasons(sourceId, seriesId) else jellyfin.seasons(sourceId, seriesId)
 

@@ -97,4 +97,26 @@ class XtreamParsingTest {
         assertNull(XtreamVodParsing.movieInfo(json("""{"info":{"tmdb_id":""}}"""))?.tmdbId)
         assertNull(XtreamVodParsing.seriesInfo(json("""{"info":{"tmdb":"n/a"}}"""))?.tmdbId)
     }
+
+    @Test
+    fun `movie info splits cast and director lists`() {
+        val movie = XtreamVodParsing.movieInfo(
+            json("""{"info":{"cast":"Keanu Reeves,  Laurence   Fishburne , Carrie-Anne Moss,Keanu Reeves","director":"Lana Wachowski, Lilly Wachowski"}}"""),
+        )
+        assertEquals(listOf("Keanu Reeves", "Laurence Fishburne", "Carrie-Anne Moss"), movie?.cast)
+        assertEquals(listOf("Lana Wachowski", "Lilly Wachowski"), movie?.directors)
+    }
+
+    @Test
+    fun `series info reads actors when cast is missing and drops placeholders`() {
+        val series = XtreamVodParsing.seriesInfo(json("""{"info":{"cast":"","actors":"Bryan Cranston / Aaron Paul","director":"N/A"},"episodes":{}}"""))
+        assertEquals(listOf("Bryan Cranston", "Aaron Paul"), series?.cast)
+        assertEquals(emptyList<String>(), series?.directors)
+    }
+
+    @Test
+    fun `movie list keeps genre when the provider sends it`() {
+        assertEquals("Action, Drama", XtreamVodParsing.movie(json("""{"stream_id":1,"name":"X","genre":"Action, Drama"}"""))?.genre)
+        assertNull(XtreamVodParsing.movie(json("""{"stream_id":1,"name":"X"}"""))?.genre)
+    }
 }

@@ -1,5 +1,6 @@
 package com.xfin.data.jellyfin
 
+import com.xfin.core.model.CastMember
 import com.xfin.core.model.LibraryView
 import com.xfin.core.model.MediaItem
 import com.xfin.core.model.MediaKind
@@ -11,6 +12,8 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.BaseItemPerson
+import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.ImageType
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -97,7 +100,46 @@ internal fun BaseItemDto.toMediaItem(api: ApiClient, sourceId: Long): MediaItem 
         unplayedCount = userData?.unplayedItemCount,
         // Some servers list the same source twice; a version is picked by its id, so keep one each.
         versions = mediaSources.orEmpty().mapIndexedNotNull { index, source -> source.toVersion(index) }.distinctBy { it.id },
+        people = people.orEmpty().toCast { personId, tag ->
+            api.imageApi.getItemImageUrl(
+                itemId = personId,
+                imageType = ImageType.PRIMARY,
+                fillHeight = PERSON_HEIGHT,
+                quality = 90,
+                tag = tag,
+            )
+        },
     )
+}
+
+private const val PERSON_HEIGHT = 300
+
+/** Most cast a details page shows; servers often list the whole credits. */
+internal const val MAX_CAST = 30
+
+/**
+ * Cast and crew for the details page: actors (including guest stars) in the server's billing order,
+ * then directors, writers and other crew. Composers, producers and the like are left out.
+ */
+internal fun List<BaseItemPerson>.toCast(imageUrl: (UUID, String) -> String): List<CastMember> {
+    val members = mapNotNull { p ->
+        val name = p.name?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val kind = when (p.type) {
+            PersonKind.ACTOR, PersonKind.GUEST_STAR -> CastMember.Kind.ACTOR
+            PersonKind.DIRECTOR -> CastMember.Kind.DIRECTOR
+            PersonKind.WRITER -> CastMember.Kind.WRITER
+            PersonKind.CREATOR -> CastMember.Kind.OTHER
+            else -> return@mapNotNull null
+        }
+        CastMember(
+            name = name,
+            role = p.role?.trim()?.takeIf { it.isNotEmpty() && kind == CastMember.Kind.ACTOR },
+            kind = kind,
+            imageUrl = p.primaryImageTag?.let { tag -> imageUrl(p.id, tag) },
+        )
+    }
+    // Stable sort keeps billing order within each kind; one entry per person and kind.
+    return members.distinctBy { it.name to it.kind }.sortedBy { it.kind.ordinal }.take(MAX_CAST)
 }
 
 private fun MediaSourceInfo.toVersion(index: Int): MediaVersion? {

@@ -107,6 +107,7 @@ class VodRepository @Inject internal constructor(
                             year = m.year,
                             added = m.added,
                             extension = m.extension,
+                            genre = m.genre,
                             title = VodTitles.displayTitle(m.name),
                             groupKey = VodTitles.groupKey(m.name, m.year),
                         ),
@@ -266,7 +267,10 @@ class VodRepository @Inject internal constructor(
                 val row = vodDao.get(sourceId, KIND_MOVIE, id.streamId) ?: throw IllegalStateException("This movie is no longer available")
                 val info = movieInfo(sourceId, id.streamId)
                 val copies = copiesOf(row)
-                val item = row.toItem(info).copy(versions = versionsOf(row, copies))
+                val item = row.toItem(info).copy(
+                    versions = versionsOf(row, copies),
+                    people = info?.let { xtreamPeople(it.cast, it.directors) }.orEmpty(),
+                )
                 withProgress(sourceId, item, sharedWith = item.versions.map { it.id })
                     .copy(isFavorite = vodDao.isFavorite(sourceId, KIND_MOVIE, id.streamId))
             }
@@ -281,11 +285,36 @@ class VodRepository @Inject internal constructor(
                     genres = (info?.genre ?: row.genre).splitGenres(),
                     year = row.year ?: info?.year,
                     isFavorite = vodDao.isFavorite(sourceId, KIND_SERIES, seriesId),
+                    people = info?.let { xtreamPeople(it.cast, it.directors) }.orEmpty(),
                 )
             }
             is VodId.Episode -> episodes(sourceId, "xs:${id.seriesId}", "xs:${id.seriesId}:${id.season}")
                 .firstOrNull { it.id == itemId } ?: throw IllegalStateException("This episode is no longer available")
         }
+    }
+
+    /**
+     * "More like this" for a movie or show (an episode or season gets its show's): listed titles
+     * of the same kind sharing its genres, then titles from its category, best rated first.
+     */
+    suspend fun similar(sourceId: Long, item: MediaItem, limit: Int = 20): List<MediaItem> {
+        val (kind, providerId) = when (val id = VodId.parse(item.id)) {
+            is VodId.Movie -> KIND_MOVIE to id.streamId
+            is VodId.Series -> KIND_SERIES to id.seriesId
+            is VodId.Season -> KIND_SERIES to id.seriesId
+            is VodId.Episode -> KIND_SERIES to id.seriesId
+        }
+        val row = vodDao.get(sourceId, kind, providerId) ?: return emptyList()
+        // The item's genres come from the provider's details when the list had none.
+        val genres = item.genres.takeIf { item.kind == MediaKind.MOVIE || item.kind == MediaKind.SERIES }
+            .orEmpty().ifEmpty { row.genre.splitGenres() }
+        val byGenre = vodDao.genreCandidates(sourceId, kind, genres.take(MAX_SIMILAR_GENRES), row.groupKey, SIMILAR_CANDIDATES)
+        val fill = vodDao.categoryItems(sourceId, kind, row.category, VOD_ORDER_RATING, SIMILAR_CANDIDATES)
+            .filter { it.isPrimary }
+        fun VodItemEntity.key() = groupKey.ifEmpty { "id:$providerId" }
+        fun VodItemEntity.candidate() = SimilarCandidate(this, key(), genre.splitGenres(), rating)
+        return rankSimilar(genres, byGenre.map { it.candidate() }, fill.map { it.candidate() }, row.key(), limit)
+            .map { it.toItem() }
     }
 
     /** The provider's TMDB/IMDb ids for a movie, or for an episode's show; null when it has none. */
@@ -536,6 +565,8 @@ class VodRepository @Inject internal constructor(
         private const val KIND_SERIES = "series"
         private const val KIND_EPISODE = "episode"
         private const val BATCH = 1_000
+        private const val SIMILAR_CANDIDATES = 120
+        private const val MAX_SIMILAR_GENRES = 4
 
         /** Id of the "Other" category: titles the provider didn't file under a known category. */
         private const val OTHER_CATEGORY = "xfin:other"

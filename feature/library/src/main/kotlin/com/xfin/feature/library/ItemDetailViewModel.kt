@@ -32,6 +32,8 @@ data class ItemDetailState(
     val seriesCopyId: String? = null,
     /** e.g. "blockbustr · Jellyfin" or "mmp · IPTV". */
     val source: String? = null,
+    /** "More like this": titles from the same source, loaded once after the page itself. */
+    val similar: List<MediaItem> = emptyList(),
     val loading: Boolean = true,
     val error: String? = null,
 )
@@ -110,6 +112,7 @@ class ItemDetailViewModel @Inject constructor(
                 val source = jellyfin.observeServers().first().firstOrNull { it.id == sourceId }
                     ?.let { "${it.name} · ${if (it.type == SourceType.JELLYFIN) "Jellyfin" else "IPTV"}" }
                 _state.update { it.copy(item = item, source = source, loading = false, error = null) }
+                loadSimilar(item)
                 if (item.kind == MediaKind.SERIES) {
                     // Opening a season keeps its copy; otherwise the copy picked last time.
                     val copy = if (preselectSeason != null) item.id else versionFor(item)?.id ?: item.id
@@ -128,6 +131,20 @@ class ItemDetailViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = e.message ?: "Couldn't load this title") }
             }
+        }
+    }
+
+    private var similarRequested = false
+
+    /** Fetched once: [load] runs again on every return to the page, and the list doesn't change. */
+    private fun loadSimilar(item: MediaItem) {
+        if (similarRequested) return
+        similarRequested = true
+        viewModelScope.launch {
+            val similar = runCatching { jellyfin.similar(item) }
+                .onFailure { android.util.Log.w("xFIN-detail", "similar ${item.id}: ${it.message}") }
+                .getOrDefault(emptyList())
+            _state.update { it.copy(similar = similar) }
         }
     }
 

@@ -257,6 +257,19 @@ class JellyfinRepository @Inject constructor(
         c.api.libraryApi.getItem(itemId = UUID.fromString(itemId), userId = c.userId).content.toMediaItem(c.api, sourceId)
     }
 
+    /**
+     * Titles like [item] from the same server ("More like this"), picked by the server. An episode
+     * gets its series' matches. Only movies and shows are returned, never [item] itself.
+     */
+    suspend fun similar(sourceId: Long, item: MediaItem, limit: Int = 20): List<MediaItem> = call(sourceId) { c ->
+        val target = if (item.kind == MediaKind.EPISODE || item.kind == MediaKind.SEASON) item.seriesId else item.id
+        val id = target?.let { UUID.fromString(it) } ?: return@call emptyList()
+        c.api.libraryApi.getSimilarItems(itemId = id, userId = c.userId, limit = limit, fields = ROW_FIELDS)
+            .content.items
+            .filter { it.id != id && (it.type == BaseItemKind.MOVIE || it.type == BaseItemKind.SERIES) }
+            .map { it.toMediaItem(c.api, sourceId) }
+    }
+
     suspend fun seasons(sourceId: Long, seriesId: String): List<MediaItem> = call(sourceId) { c ->
         c.api.showApi.getSeasons(seriesId = UUID.fromString(seriesId), userId = c.userId, isMissing = false, enableUserData = true)
             .content.items.map { it.toMediaItem(c.api, sourceId) }

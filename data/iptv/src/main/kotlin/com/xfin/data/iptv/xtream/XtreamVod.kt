@@ -19,6 +19,8 @@ data class XtreamMovie(
     val added: Long,
     val extension: String?,
     val year: Int?,
+    /** Few providers include it in get_vod_streams; most only have it in get_vod_info. */
+    val genre: String? = null,
 )
 
 /** A show from get_series. */
@@ -47,6 +49,9 @@ data class XtreamMovieInfo(
     /** TMDB movie id, when the provider's metadata has it. */
     val tmdbId: String? = null,
     val imdbId: String? = null,
+    /** Actor names, billing order, from the provider's plain-text "cast". */
+    val cast: List<String> = emptyList(),
+    val directors: List<String> = emptyList(),
 )
 
 data class XtreamEpisode(
@@ -75,6 +80,8 @@ data class XtreamSeriesInfo(
     /** TMDB show id, when the provider's metadata has it. */
     val tmdbId: String? = null,
     val imdbId: String? = null,
+    val cast: List<String> = emptyList(),
+    val directors: List<String> = emptyList(),
 )
 
 internal object XtreamVodParsing {
@@ -92,6 +99,7 @@ internal object XtreamVodParsing {
             added = (o.long("added") ?: 0) * 1000,
             extension = o.string("container_extension")?.takeIf { it.isNotBlank() },
             year = yearOf(o.string("year") ?: o.string("releaseDate") ?: o.string("release_date")) ?: yearInName(name),
+            genre = o.string("genre")?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -127,6 +135,8 @@ internal object XtreamVodParsing {
             extension = data?.string("container_extension")?.takeIf { it.isNotBlank() },
             tmdbId = info?.tmdbId() ?: data?.tmdbId(),
             imdbId = info?.imdbId(),
+            cast = info?.names("cast", "actors").orEmpty(),
+            directors = info?.names("director").orEmpty(),
         )
     }
 
@@ -173,8 +183,28 @@ internal object XtreamVodParsing {
             episodes = episodes,
             tmdbId = info?.tmdbId(),
             imdbId = info?.imdbId(),
+            cast = info?.names("cast", "actors").orEmpty(),
+            directors = info?.names("director").orEmpty(),
         )
     }
+
+    /**
+     * A comma-separated list of people from the first of [keys] that has one, e.g. "cast" or
+     * "actors". Duplicates and placeholders like "N/A" are dropped.
+     */
+    private fun JsonObject.names(vararg keys: String): List<String> {
+        val raw = keys.firstNotNullOfOrNull { key -> string(key)?.takeIf { it.isNotBlank() && !it.isPlaceholder() } }
+            ?: return emptyList()
+        return raw.split(',', '/', '|')
+            .map { it.replace(WHITESPACE, " ").trim() }
+            .filter { it.isNotEmpty() && !it.isPlaceholder() }
+            .distinct()
+    }
+
+    private val WHITESPACE = Regex("\\s+")
+
+    /** What providers put in an empty field; "N/A" would otherwise split into "N" and "A". */
+    private fun String.isPlaceholder() = trim().lowercase() in setOf("n/a", "na", "none", "unknown", "-")
 
     /** Providers name it "tmdb_id" or "tmdb", as a number or a string; "0" means unknown. */
     private fun JsonObject.tmdbId(): String? = (string("tmdb_id") ?: string("tmdb"))?.trim()

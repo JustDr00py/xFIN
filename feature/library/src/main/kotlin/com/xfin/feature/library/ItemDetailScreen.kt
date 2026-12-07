@@ -232,6 +232,10 @@ internal fun ItemDetailScreen(
                     item.overview?.let { Overview(it, Modifier.padding(top = 20.dp)) }
                 }
             }
+            // Above the seasons, so a long episode list doesn't push it out of reach.
+            if (item.people.isNotEmpty()) {
+                item(key = "cast") { CastRow(item.people, gutter) }
+            }
             if (item.kind == MediaKind.SERIES && state.seasons.isNotEmpty()) {
                 item {
                     LazyRow(
@@ -280,6 +284,9 @@ internal fun ItemDetailScreen(
                         onPlay = { play(episode, if (episode.canResume) episode.positionMs else 0) },
                     )
                 }
+            }
+            if (state.similar.isNotEmpty()) {
+                item(key = "similar") { SimilarRow(state.similar, gutter, onOpenItem) }
             }
         }
         if (!isTv) {

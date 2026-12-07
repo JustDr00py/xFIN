@@ -33,6 +33,8 @@ data class MediaItem(
     val unplayedCount: Int? = null,
     /** Alternative files for the same title (e.g. 4K and 1080p); empty when not fetched. */
     val versions: List<MediaVersion> = emptyList(),
+    /** Cast and crew, actors first in billing order; empty when the source has none. */
+    val people: List<CastMember> = emptyList(),
 ) {
     /** Fraction watched, for progress bars; 0 when unknown or not started. */
     val progress: Float
@@ -56,6 +58,17 @@ data class MediaVersion(
     /** Resolution, codec, HDR, audio, size and bitrate, e.g. "4K · HEVC · Dolby Vision · 18.2 GB". */
     val details: String,
 )
+
+/** Someone in a title's cast or crew. [imageUrl] is a headshot, when the source has one. */
+data class CastMember(
+    val name: String,
+    /** The character for actors ("John Wick"); null for crew. */
+    val role: String? = null,
+    val kind: Kind = Kind.ACTOR,
+    val imageUrl: String? = null,
+) {
+    enum class Kind { ACTOR, DIRECTOR, WRITER, OTHER }
+}
 
 enum class SegmentType { INTRO, RECAP, OUTRO }
 

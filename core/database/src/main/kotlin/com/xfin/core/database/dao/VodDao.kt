@@ -106,6 +106,19 @@ interface VodDao {
         return SimpleSQLiteQuery(sql, args.toTypedArray())
     }
 
+    /**
+     * Listed titles whose genre mentions any of [genres], for "More like this"; copies of the
+     * title itself ([excludeGroupKey]) are left out. Ranking is done by the caller.
+     */
+    suspend fun genreCandidates(sourceId: Long, kind: String, genres: List<String>, excludeGroupKey: String, limit: Int): List<VodItemEntity> {
+        if (genres.isEmpty()) return emptyList()
+        val match = genres.joinToString(" OR ") { "v.genre LIKE ?" }
+        val args = listOf<Any>(sourceId, kind, excludeGroupKey) + genres.map { "%$it%" }
+        val sql = "SELECT v.* FROM vod_items v $CURRENT WHERE v.sourceId = ? AND v.kind = ? AND v.isPrimary = 1" +
+            " AND v.groupKey != ? AND ($match) ORDER BY v.rating IS NULL, v.rating DESC LIMIT $limit"
+        return listRaw(SimpleSQLiteQuery(sql, args.toTypedArray()))
+    }
+
     // --- Import ---
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
