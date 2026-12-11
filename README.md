@@ -1,6 +1,16 @@
 # xFIN
 
-A Jellyfin client for Android TV / Google TV, built with Kotlin, Jetpack Compose and androidx.tv Material.
+[![Latest release](https://img.shields.io/github/v/release/JustDr00py/xFIN)](https://github.com/JustDr00py/xFIN/releases/latest)
+
+A Jellyfin and live TV player for Android TV / Google TV and phones, built with Kotlin, Jetpack Compose and androidx.tv Material.
+
+## Features
+
+- **Sources:** Jellyfin servers, M3U playlists and Xtream Codes providers, with setup from your phone and password-encrypted backup and restore.
+- **Live TV:** program guide with search and a live preview, catch-up, multiview, picture-in-picture, and channel group management.
+- **Movies and series:** browse by category, search, favorites, and a choice of version when a title has more than one.
+- **Details page:** cast and crew, a cast member's other titles, "More like this", and critics' scores.
+- **Playback:** skip intros, recaps and credits, next episode, subtitles and closed captions, Fit/Zoom/Stretch picture modes, and a "Still watching?" check.
 
 ## Build
 
@@ -20,7 +30,7 @@ Release builds are signed with the key named in `keystore.properties` (git-ignor
 
 ```bash
 adb connect 192.168.0.100:37155          # IP:port from Developer options → Wireless debugging
-adb install -r xFIN-0.4.6.apk
+adb install -r xFIN-<version>.apk
 ```
 
 ## Publishing a release
