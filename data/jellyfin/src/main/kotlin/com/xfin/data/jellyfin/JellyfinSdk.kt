@@ -19,7 +19,7 @@ internal const val CLIENT_VERSION = "0.1.0"
 @Singleton
 class JellyfinSdk @Inject constructor(@ApplicationContext context: Context, http: OkHttpClient) {
     private val device = androidDevice(context)
-    private val factory = OkHttpFactory(http)
+    private val factory = OkHttpFactory(http.newBuilder().addInterceptor(MediaStreamCompatInterceptor).build())
 
     private val jellyfin = createJellyfin {
         this.context = context
