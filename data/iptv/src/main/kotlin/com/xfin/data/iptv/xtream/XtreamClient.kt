@@ -14,10 +14,17 @@ import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 @OptIn(ExperimentalSerializationApi::class)
 class XtreamClient @Inject constructor(private val http: OkHttpClient) {
+
+    /**
+     * For the big list actions. Some providers build get_vod_streams for over a minute before
+     * the first byte, which the shared client's 60 s read timeout cut off (0 movies imported).
+     */
+    private val slowHttp: OkHttpClient by lazy { http.newBuilder().readTimeout(5, TimeUnit.MINUTES).build() }
 
     suspend fun authenticate(creds: XtreamCredentials): XtreamAccount = try {
         get(creds, action = null) { XtreamParsing.account(XtreamParsing.json.decodeFromStream<JsonElement>(it)) }
@@ -49,8 +56,15 @@ class XtreamClient @Inject constructor(private val http: OkHttpClient) {
     suspend fun seriesCategories(creds: XtreamCredentials): List<XtreamCategory> =
         get(creds, "get_series_categories") { XtreamParsing.categories(XtreamParsing.json.decodeFromStream<JsonElement>(it)) }
 
-    /** Downloads a large list action (get_vod_streams, get_series) to a temp file. */
-    suspend fun download(creds: XtreamCredentials, action: String): File = get(creds, action) { input ->
+    /**
+     * Downloads a large list action (get_vod_streams, get_series) to a temp file. [extra] adds
+     * query parameters, e.g. category_id to fetch one category at a time.
+     */
+    suspend fun download(
+        creds: XtreamCredentials,
+        action: String,
+        extra: Map<String, String> = emptyMap(),
+    ): File = get(creds, action, extra, client = slowHttp) { input ->
         val file = File.createTempFile("xtream_$action", ".json")
         try {
             file.outputStream().use { input.copyTo(it) }
@@ -75,13 +89,14 @@ class XtreamClient @Inject constructor(private val http: OkHttpClient) {
         creds: XtreamCredentials,
         action: String?,
         extra: Map<String, String> = emptyMap(),
+        client: OkHttpClient = http,
         read: (InputStream) -> T,
     ): T =
 
         withContext(Dispatchers.IO) {
             val url = apiUrl(creds, action).newBuilder().apply { extra.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
             val request = Request.Builder().url(url).build()
-            http.newCall(request).execute().use { response ->
+            client.newCall(request).execute().use { response ->
                 response.requireSuccess()
                 response.body.byteStream().use(read)
             }

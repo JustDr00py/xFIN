@@ -22,15 +22,19 @@ import com.xfin.core.model.MediaItem
 import com.xfin.core.model.MediaKind
 import com.xfin.core.model.SourceType
 import com.xfin.core.model.VodStream
+import com.xfin.data.iptv.xtream.XtreamCategory
 import com.xfin.data.iptv.xtream.XtreamClient
+import com.xfin.data.iptv.xtream.XtreamCredentials
 import com.xfin.data.iptv.xtream.XtreamMovieInfo
 import com.xfin.data.iptv.xtream.XtreamSeriesInfo
 import com.xfin.data.iptv.xtream.VodTitles
 import com.xfin.core.model.MediaVersion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel as Pipe
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.coroutineScope
@@ -38,7 +42,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -92,7 +98,7 @@ class VodRepository @Inject internal constructor(
         val seriesCats = seriesCatList.associate { it.id to it.name }
 
         val movies = Perf.time("vod movies #$sourceId") {
-            importList(runCatching { xtream.download(creds, "get_vod_streams") }.getOrNull()) { file, emit ->
+            importList(downloadLists(creds, "get_vod_streams", movieCatList)) { file, emit ->
                 XtreamClient.parseMovies(file) { m ->
                     emit(
                         VodItemEntity(
@@ -116,7 +122,7 @@ class VodRepository @Inject internal constructor(
             }
         }
         val series = Perf.time("vod series #$sourceId") {
-            importList(runCatching { xtream.download(creds, "get_series") }.getOrNull()) { file, emit ->
+            importList(downloadLists(creds, "get_series", seriesCatList)) { file, emit ->
                 XtreamClient.parseSeries(file) { s ->
                     emit(
                         VodItemEntity(
@@ -157,19 +163,63 @@ class VodRepository @Inject internal constructor(
         while (vodDao.deleteOtherGenerations(sourceId, generation, 5_000) > 0) Unit
     }
 
-    /** Parses a downloaded list on a background thread into batched inserts; returns the count. */
+    /**
+     * The whole list in one request, or, if that fails, one request per category. Some providers
+     * sit behind Cloudflare, which gives up (HTTP 524) after ~100 s while the full movie list is
+     * still being built; one category at a time comes back in seconds.
+     */
+    private suspend fun downloadLists(
+        creds: XtreamCredentials,
+        action: String,
+        categories: List<XtreamCategory>,
+    ): List<File> {
+        downloadOrNull(creds, action)?.let { return listOf(it) }
+        if (categories.isEmpty()) return emptyList()
+        val gate = Semaphore(CATEGORY_PARALLELISM)
+        val files = Perf.time("vod $action by category") {
+            coroutineScope {
+                categories.map { c ->
+                    async { gate.withPermit { downloadOrNull(creds, action, c.id) } }
+                }.awaitAll().filterNotNull()
+            }
+        }
+        Perf.log("vod $action: ${files.size} of ${categories.size} categories loaded")
+        return files
+    }
+
+    /** A failed list download imports nothing; log why instead of hiding it. */
+    private suspend fun downloadOrNull(creds: XtreamCredentials, action: String, categoryId: String? = null): File? =
+        try {
+            xtream.download(creds, action, categoryId?.let { mapOf("category_id" to it) }.orEmpty())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val what = if (categoryId == null) action else "$action category $categoryId"
+            Perf.log("vod $what failed: ${e::class.simpleName}: ${e.message}")
+            null
+        }
+
+    /**
+     * Parses downloaded lists on a background thread into batched inserts; returns the count.
+     * Several files are one list split by category, so an item listed twice is kept once.
+     */
     private suspend fun importList(
-        file: File?,
+        files: List<File>,
         parse: (File, (VodItemEntity) -> Unit) -> Unit,
     ): Int {
-        if (file == null) return 0
+        if (files.isEmpty()) return 0
         var count = 0
         try {
             coroutineScope {
                 val pipe = Pipe<VodItemEntity>(capacity = BATCH * 2)
                 launch(ImportDispatcher) {
                     try {
-                        parse(file) { pipe.trySendBlocking(it).getOrThrow() }
+                        val seen = if (files.size > 1) HashSet<Long>() else null
+                        for (file in files) {
+                            parse(file) { item ->
+                                if (seen == null || seen.add(item.providerId)) pipe.trySendBlocking(item).getOrThrow()
+                            }
+                        }
                         pipe.close()
                     } catch (e: Throwable) {
                         pipe.close(e)
@@ -189,7 +239,7 @@ class VodRepository @Inject internal constructor(
                 count += batch.size
             }
         } finally {
-            file.delete()
+            files.forEach(File::delete)
         }
         return count
     }
@@ -565,6 +615,8 @@ class VodRepository @Inject internal constructor(
         private const val KIND_SERIES = "series"
         private const val KIND_EPISODE = "episode"
         private const val BATCH = 1_000
+        /** Requests at once when fetching a list category by category. */
+        private const val CATEGORY_PARALLELISM = 4
         private const val SIMILAR_CANDIDATES = 120
         private const val MAX_SIMILAR_GENRES = 4
 
