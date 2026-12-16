@@ -19,6 +19,7 @@ import com.xfin.core.player.LiveSession
 import com.xfin.feature.guide.GuideRoute
 import com.xfin.feature.guide.guideScreen
 import com.xfin.feature.livetv.LiveTvRoute
+import com.xfin.feature.library.FavoritesRoute
 import com.xfin.feature.library.ItemRoute
 import com.xfin.feature.library.requestVersionRetry
 import com.xfin.feature.library.LibraryRoute
@@ -80,7 +81,7 @@ fun XfinNavHost(
     val tabs = buildList {
         if (sources.library) add(TopLevel.HOME)
         if (sources.iptv || !sources.library) add(TopLevel.LIVE_TV)
-        if (sources.library) addAll(listOf(TopLevel.SERIES, TopLevel.MOVIES))
+        if (sources.library) addAll(listOf(TopLevel.SERIES, TopLevel.MOVIES, TopLevel.FAVORITES))
         add(TopLevel.SETTINGS)
     }
     val shell: @Composable (@Composable () -> Unit) -> Unit = { content ->
@@ -90,6 +91,7 @@ fun XfinNavHost(
                 destination?.hasRoute<LibraryRoute>() == true -> TopLevel.HOME
                 destination?.hasRoute<MoviesRoute>() == true -> TopLevel.MOVIES
                 destination?.hasRoute<ShowsRoute>() == true -> TopLevel.SERIES
+                destination?.hasRoute<FavoritesRoute>() == true -> TopLevel.FAVORITES
                 else -> TopLevel.LIVE_TV
             },
             tabs = tabs,

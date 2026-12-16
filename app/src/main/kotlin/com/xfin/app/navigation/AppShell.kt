@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
@@ -39,17 +41,19 @@ import androidx.compose.ui.unit.dp
 import com.xfin.core.designsystem.component.FocusSurface
 import com.xfin.core.designsystem.component.LocalIsTv
 import com.xfin.feature.livetv.LiveTvRoute
+import com.xfin.feature.library.FavoritesRoute
 import com.xfin.feature.library.LibraryRoute
 import com.xfin.feature.library.MoviesRoute
 import com.xfin.feature.library.ShowsRoute
 import com.xfin.feature.settings.SettingsRoute
 
-/** The tabs, in UHF's order: Home, Live TV, Series, Movies (Settings on TV and tablets). */
+/** The tabs, in UHF's order: Home, Live TV, Series, Movies, then Favorites (Settings on TV and tablets). */
 enum class TopLevel(val route: Any, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     HOME(LibraryRoute, "Home", Icons.Outlined.Home, Icons.Rounded.Home),
     LIVE_TV(LiveTvRoute, "Live TV", Icons.Outlined.LiveTv, Icons.Rounded.LiveTv),
     SERIES(ShowsRoute, "Series", Icons.Outlined.Tv, Icons.Rounded.Tv),
     MOVIES(MoviesRoute, "Movies", Icons.Outlined.Movie, Icons.Rounded.Movie),
+    FAVORITES(FavoritesRoute, "Favorites", Icons.Outlined.FavoriteBorder, Icons.Rounded.Favorite),
     SETTINGS(SettingsRoute, "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
 }
 

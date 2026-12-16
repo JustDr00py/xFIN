@@ -45,6 +45,10 @@ data object MoviesRoute
 @Serializable
 data object ShowsRoute
 
+/** Favorite movies and shows from every source. */
+@Serializable
+data object FavoritesRoute
+
 /** [scope] is a [SearchScope] name; Library by default so huge channel lists don't drown titles. */
 @Serializable
 data class SearchRoute(val scope: String = SearchScope.LIBRARY.name)
@@ -82,6 +86,9 @@ fun NavGraphBuilder.libraryScreens(
     }
     composable<ShowsRoute> {
         shell { CatalogScreen(MediaKind.SERIES, onOpenItem = onOpenItem, onOpenCategory = onOpenCategory, onSearch = onSearch, onConnect = onConnect, onOpenSettings = onOpenSettings) }
+    }
+    composable<FavoritesRoute> {
+        shell { FavoritesScreen(onOpenItem = onOpenItem) }
     }
     composable<SearchRoute> {
         SearchScreen(onOpenItem = onOpenItem, onPlayChannel = onPlayChannel, onBack = onBack)
