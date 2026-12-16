@@ -4,7 +4,9 @@
 #
 # It bumps versionName and versionCode in app/build.gradle.kts, builds a release APK signed with
 # the key in keystore.properties, commits, tags v<version>, pushes, and creates the release with
-# xFIN-<version>.apk attached. Needs: gh (logged in), a clean git tree, keystore.properties.
+# xFIN-<version>.apk attached, plus the same file as xFIN.apk so that
+# https://github.com/JustDr00py/xFIN/releases/latest/download/xFIN.apk always serves the newest full
+# release (for a Downloader code on a fresh stick). Needs: gh (logged in), a clean git tree, keystore.properties.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -33,6 +35,7 @@ fi
 mkdir -p build
 APK="build/xFIN-$VERSION.apk"
 cp app/build/outputs/apk/release/app-release.apk "$APK"
+STABLE_APK=build/xFIN.apk   # fixed name behind the releases/latest/download/xFIN.apk link
 
 # Refuse to publish anything not signed with the release key: devices would reject the update.
 EXPECTED=$(keytool -list -keystore "$(grep -oP 'storeFile=\K.*' keystore.properties)" \
@@ -49,5 +52,6 @@ fi
 git commit -qam "Version $VERSION ($NEXT)"
 git tag "v$VERSION"
 git push -q origin HEAD "v$VERSION"
-gh release create "v$VERSION" "$APK" --title "xFIN $VERSION" --notes "$NOTES" "${PRERELEASE[@]}"
+cp "$APK" "$STABLE_APK"   # copied after the signature check, so it's the verified file
+gh release create "v$VERSION" "$APK" "$STABLE_APK" --title "xFIN $VERSION" --notes "$NOTES" "${PRERELEASE[@]}"
 echo "✓ Released xFIN $VERSION. Sticks see it in Settings › About within a day, or right away on a manual check."
