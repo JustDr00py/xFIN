@@ -29,8 +29,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.justdr00py.xfin"
-        versionCode = 33
-        versionName = "0.4.28"
+        versionCode = 34
+        versionName = "0.4.29"
     }
 
     buildTypes {
